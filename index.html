@@ -94,6 +94,7 @@ body.cam-on #cam{opacity:1}
 
 /* mãos e avisos */
 #hands{position:fixed;inset:0;pointer-events:none;z-index:9500}
+#fx{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
 .hc{position:absolute;left:0;top:0;width:36px;height:36px;margin:-18px 0 0 -18px;border-radius:50%;border:3px solid #fff;box-shadow:0 0 0 2px rgba(0,0,0,.35),0 4px 14px rgba(0,0,0,.4);pointer-events:none;opacity:0;transform:translate(var(--x,0),var(--y,0)) scale(1);transition:opacity .15s,background .1s}
 .hc.show{opacity:.95}
 .hc.pin{background:rgba(110,168,255,.7);transform:translate(var(--x,0),var(--y,0)) scale(.72)}
@@ -135,7 +136,7 @@ textarea.note{width:100%;height:100%;min-height:120px;resize:none;border:0;outli
   <div id="world"></div>
 </div>
 <nav id="dock" aria-label="Barra de apps"></nav>
-<div id="hands" aria-hidden="true"></div>
+<div id="hands" aria-hidden="true"><canvas id="fx"></canvas></div>
 <div id="toast" role="status"></div>
 
 <div id="start">
@@ -635,6 +636,7 @@ function handLoop(){
   hands.vt=video.currentTime;
   let res;try{res=hands.lmk.detectForVideo(video,performance.now())}catch(e){return}
   const now=performance.now(),used=new Set();
+  drawHands(res.landmarks||[]);
   (res.landmarks||[]).slice(0,2).forEach(lm=>{
     const h=handInfo(lm);let best=-1,bd=Infinity;
     hands.cur.forEach((c,i)=>{
@@ -645,6 +647,46 @@ function handLoop(){
     if(best>=0){used.add(best);updateHand(hands.cur[best],h,now)}
   });
   hands.cur.forEach((c,i)=>{if(!used.has(i)&&c.show&&now-c.seen>350)releaseHand(c)});
+}
+const fx=$('#fx'),fxc=fx.getContext('2d');
+let fxd=1;
+function sizeFx(){fxd=Math.min(devicePixelRatio||1,2);fx.width=Math.round(innerWidth*fxd);fx.height=Math.round(innerHeight*fxd)}
+sizeFx();addEventListener('resize',sizeFx);
+function clearFx(){fxc.setTransform(1,0,0,1,0,0);fxc.clearRect(0,0,fx.width,fx.height)}
+const BONES=[[0,1],[1,2],[2,3],[3,4],[0,5],[5,6],[6,7],[7,8],[9,10],[10,11],[11,12],[13,14],[14,15],[15,16],[0,17],[17,18],[18,19],[19,20],[5,9],[9,13],[13,17]];
+function drawHands(list){
+  clearFx();
+  fxc.setTransform(fxd,0,0,fxd,0,0);
+  fxc.lineCap='round';fxc.lineJoin='round';
+  list.forEach(lm=>{
+    const P=lm.map(q=>toScreen(q.x,q.y));
+    const size=Math.hypot(P[0].x-P[9].x,P[0].y-P[9].y)||1;
+    const W=Math.max(10,size*.24);
+    const pinch=handInfo(lm).ratio<.45;
+    const path=()=>{fxc.beginPath();BONES.forEach(([a,b])=>{fxc.moveTo(P[a].x,P[a].y);fxc.lineTo(P[b].x,P[b].y)})};
+    fxc.save();
+    fxc.globalCompositeOperation='source-over';
+    fxc.shadowColor='rgba(110,168,255,.9)';fxc.shadowBlur=14;
+    fxc.strokeStyle='rgba(130,185,255,.95)';fxc.lineWidth=W;path();fxc.stroke();
+    fxc.beginPath();[0,1,5,9,13,17].forEach((k,i)=>i?fxc.lineTo(P[k].x,P[k].y):fxc.moveTo(P[k].x,P[k].y));fxc.closePath();fxc.fillStyle='rgba(130,185,255,.95)';fxc.fill();
+    fxc.shadowBlur=0;
+    fxc.globalCompositeOperation='destination-out';
+    fxc.lineWidth=Math.max(2,W-5);path();fxc.stroke();
+    fxc.beginPath();[0,1,5,9,13,17].forEach((k,i)=>i?fxc.lineTo(P[k].x,P[k].y):fxc.moveTo(P[k].x,P[k].y));fxc.closePath();fxc.fill();
+    fxc.globalCompositeOperation='source-over';
+    fxc.strokeStyle='rgba(130,185,255,.16)';fxc.lineWidth=Math.max(2,W-5);path();fxc.stroke();
+    fxc.fillStyle='rgba(130,185,255,.16)';
+    fxc.beginPath();[0,1,5,9,13,17].forEach((k,i)=>i?fxc.lineTo(P[k].x,P[k].y):fxc.moveTo(P[k].x,P[k].y));fxc.closePath();fxc.fill();
+    fxc.strokeStyle='rgba(255,255,255,.55)';fxc.lineWidth=1.5;path();fxc.stroke();
+    P.forEach((q,i)=>{fxc.beginPath();fxc.arc(q.x,q.y,i===4||i===8?0:2.4,0,7);fxc.fillStyle='rgba(255,255,255,.9)';fxc.fill()});
+    [4,8,12,16,20].forEach(i=>{
+      const hot=pinch&&(i===4||i===8);
+      fxc.beginPath();fxc.arc(P[i].x,P[i].y,hot?W*.5:W*.34,0,7);
+      fxc.fillStyle=hot?'#ffffff':'rgba(120,180,255,.95)';
+      fxc.shadowColor='rgba(110,168,255,1)';fxc.shadowBlur=hot?18:10;fxc.fill();
+    });
+    fxc.restore();
+  });
 }
 async function ensureHands(){
   if(hands.lmk)return true;
@@ -664,7 +706,7 @@ async function ensureHands(){
   }
 }
 async function toggleHands(){
-  if(hands.on){hands.on=false;hands.cur.forEach(releaseHand);toast('Pinça desligada.');renderDock();return}
+  if(hands.on){hands.on=false;hands.cur.forEach(releaseHand);clearFx();toast('Pinça desligada.');renderDock();return}
   if(!camOn()){try{await startCam()}catch(e){toast('Ligue a câmera para usar as mãos.');return}}
   if(!(await ensureHands()))return;
   hands.on=true;handLoop();renderDock();

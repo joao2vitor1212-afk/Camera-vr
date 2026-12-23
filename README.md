@@ -39,7 +39,7 @@ No Chrome, toque nos três pontinhos e em **Adicionar à tela inicial**.
 ## Pinça com as mãos
 1. Entre com a câmera ligada.
 2. Toque no botão da mão, na barra de baixo. Na primeira vez ele baixa o reconhecimento de mãos (precisa de internet, leva alguns segundos).
-3. Mostre a mão para a câmera. Aparece um círculo entre o polegar e o indicador.
+3. Mostre a mão para a câmera. Ela aparece desenhada por cima da imagem, com contorno azul brilhante, ossos e pontas dos dedos, como no Quest. Entre o polegar e o indicador aparece um círculo.
 4. Junte o polegar e o indicador (pinça) para pegar:
    - na barra ou no fundo de uma janela, para arrastar;
    - no canto inferior direito, para redimensionar;
