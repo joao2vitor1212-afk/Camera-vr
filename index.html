@@ -231,6 +231,7 @@ function recenter(){
 }
 addEventListener('deviceorientation',onOri,true);
 let S=.7,Sg=.7;
+S=Sg=Math.max(.45,Math.min(.7,innerHeight*.6/440));
 try{const v=parseFloat(localStorage.getItem('quest-dist'));if(v>=.4&&v<=1.1){S=Sg=v}}catch(e){}
 requestAnimationFrame(function loop(){
   T.x+=(goal.x-T.x)*.22;T.y+=(goal.y-T.y)*.22;
@@ -274,10 +275,15 @@ function openApp(id){
   const W=Math.min(app.w,(innerWidth-16)/S),H=Math.min(app.h,(innerHeight-150)/S);
   const k=wins.length;
   let lx,ly;
-  if(gyroOn){lx=(innerWidth-W)/2+[0,1,-1,2,-2,3,-3][k%7]*(W+24);ly=(innerHeight-H)/2-30}
-  else{
-    const n=[0,1,-1,2,-2][k%5];
-    const sl=(innerWidth-W*S)/2+n*24,st=(innerHeight-H*S)/2-24+n*24;
+  if(gyroOn){
+    lx=(innerWidth-W)/2+[0,1,-1,2,-2,3,-3][k%7]*(W+24);
+    ly=innerHeight/2+(innerHeight*.4-innerHeight/2)/S-H/2;
+  }else{
+    const land=innerWidth>innerHeight,n=[0,1,-1,2,-2][k%5];
+    const fr=land?[.3,.7,.5,.14,.86][k%5]:.5;
+    let sl=innerWidth*fr-W*S/2+(land?0:n*24);
+    sl=Math.max(8,Math.min(innerWidth-W*S-8,sl));
+    const st=Math.max(8,innerHeight*.4-H*S/2+n*16);
     lx=innerWidth/2+(sl-innerWidth/2-T.x)/S;ly=innerHeight/2+(st-innerHeight/2-T.y)/S;
   }
   el.style.cssText=`width:${W}px;height:${H}px;left:${lx}px;top:${ly}px`;
@@ -630,6 +636,12 @@ function toScreen(nx,ny){
   if(facing==='user')x=W-x;
   return{x,y};
 }
+function mapHand(lm){
+  const vw=video.videoWidth||1,vh=video.videoHeight||1,W=innerWidth,H=innerHeight;
+  const s=Math.max(W/vw,H/vh),sx=vw*s,sy=vh*s,m=facing==='user'?-1:1,c=lm[9];
+  const cx=(m>0?c.x:1-c.x)*W,cy=c.y*H;
+  return lm.map(q=>({x:cx+m*(q.x-c.x)*sx,y:cy+(q.y-c.y)*sy}));
+}
 function handRatio(lm){
   const vw=video.videoWidth||1,vh=video.videoHeight||1;
   const d=(a,b)=>Math.hypot((a.x-b.x)*vw,(a.y-b.y)*vh);
@@ -685,7 +697,7 @@ function resetSlot(c){releaseHand(c);c.tgt=null;c.disp=null;c.fil=null;c.age=0}
 function onDetect(list,now){
   const used=new Set();
   list.slice(0,2).forEach(lm=>{
-    const P=lm.map(q=>toScreen(q.x,q.y));
+    const P=mapHand(lm);
     const size=Math.hypot(P[0].x-P[9].x,P[0].y-P[9].y);
     if(!(size>24&&size<Math.max(innerWidth,innerHeight)*.75))return;
     const cx=(P[4].x+P[8].x)/2,cy=(P[4].y+P[8].y)/2;

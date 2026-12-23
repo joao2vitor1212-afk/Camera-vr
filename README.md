@@ -48,6 +48,10 @@ No Chrome, toque nos três pontinhos e em **Adicionar à tela inicial**.
 
 Os movimentos são suavizados, e a detecção ignora formas que não parecem mãos.
 
+As mãos se movem por toda a tela, inclusive nos cantos e na área livre embaixo das janelas.
+
+Dica: para um efeito mais parecido com VR, use o celular deitado (horizontal) e em tela cheia. As janelas ficam lado a lado na faixa de cima, como no Quest.
+
 Dica: deixe a mão inteira visível, com boa luz. Em celulares mais simples a leitura pode ficar mais lenta.
 
 ## Apps do celular
