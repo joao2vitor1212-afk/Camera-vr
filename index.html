@@ -1,0 +1,476 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#000000">
+<title>Quest Janelas</title>
+<style>
+:root{
+  --ink:#f4f6fb;
+  --ink-dim:rgba(244,246,251,.62);
+  --line:rgba(255,255,255,.14);
+  --ga:.72;
+  --glass:rgba(18,20,27,var(--ga));
+  --chip:rgba(255,255,255,.12);
+  --chip-hi:rgba(255,255,255,.22);
+  --accent:#6ea8ff;
+  --font:"Inter","Segoe UI",system-ui,-apple-system,Roboto,sans-serif;
+  color-scheme:dark;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;margin:0;overflow:hidden;background:#000;color:var(--ink);font:15px/1.35 var(--font);touch-action:none;overscroll-behavior:none;user-select:none;-webkit-user-select:none}
+#room{position:fixed;inset:0;background:radial-gradient(120% 90% at 30% 20%,#27324a 0%,#10141f 55%,#05070c 100%)}
+#cam{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0;transition:opacity .4s}
+body.cam-on #cam{opacity:1}
+#world{position:absolute;inset:0;will-change:transform}
+
+.win{position:absolute;display:flex;flex-direction:column;background:var(--glass);-webkit-backdrop-filter:blur(26px) saturate(1.25);backdrop-filter:blur(26px) saturate(1.25);border:1px solid var(--line);border-radius:24px;box-shadow:0 18px 50px rgba(0,0,0,.45);overflow:hidden;min-width:200px;min-height:150px}
+.win.focus{border-color:rgba(255,255,255,.38);box-shadow:0 22px 60px rgba(0,0,0,.55)}
+.win.min{display:none}
+.bar{display:flex;align-items:center;gap:8px;height:46px;padding:0 8px 0 14px;flex:none;touch-action:none;cursor:grab}
+.bar .ti{width:22px;height:22px;display:grid;place-items:center;color:var(--ink-dim)}
+.bar .ti svg{width:20px;height:20px}
+.bar .t{flex:1;min-width:0;font-weight:600;font-size:14px;letter-spacing:.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bar button{width:32px;height:32px;border:0;border-radius:50%;background:var(--chip);color:var(--ink);display:grid;place-items:center;padding:0}
+.bar button:active{background:var(--chip-hi)}
+.bar button svg{width:16px;height:16px}
+.wbody{flex:1;min-height:0;overflow:auto;touch-action:pan-y;padding:4px 14px 16px;position:relative;user-select:text;-webkit-user-select:text}
+.grip{position:absolute;right:0;bottom:0;width:40px;height:40px;touch-action:none;cursor:nwse-resize;z-index:3}
+.grip::after{content:"";position:absolute;right:10px;bottom:10px;width:12px;height:12px;border-right:2px solid var(--ink-dim);border-bottom:2px solid var(--ink-dim);border-radius:0 0 6px 0}
+
+.btn{border:0;border-radius:14px;background:var(--chip);color:var(--ink);font:600 14px var(--font);padding:11px 16px}
+.btn:active{background:var(--chip-hi)}
+.btn.on{background:var(--accent);color:#06101f}
+
+/* Launcher */
+.apps{display:grid;grid-template-columns:repeat(auto-fill,minmax(78px,1fr));gap:14px 8px;padding-top:6px}
+.app{display:flex;flex-direction:column;align-items:center;gap:7px;background:none;border:0;color:var(--ink);font:500 12px var(--font);padding:4px 0}
+.tile{width:58px;height:58px;border-radius:18px;display:grid;place-items:center;box-shadow:inset 0 1px 0 rgba(255,255,255,.28),0 6px 14px rgba(0,0,0,.3)}
+.tile svg{width:28px;height:28px;color:#fff}
+.app:active .tile{transform:scale(.94)}
+
+/* Dock */
+#status{position:fixed;left:50%;top:calc(10px + env(safe-area-inset-top,0px));transform:translateX(-50%);padding:6px 14px;border-radius:999px;background:var(--glass);-webkit-backdrop-filter:blur(20px);backdrop-filter:blur(20px);border:1px solid var(--line);font-size:13px;font-weight:600;font-variant-numeric:tabular-nums;display:flex;gap:10px;z-index:9000}
+#status span+span{color:var(--ink-dim)}
+#dock{position:fixed;left:50%;bottom:calc(12px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);max-width:calc(100% - 24px);display:flex;align-items:center;gap:6px;padding:8px;border-radius:999px;background:var(--glass);-webkit-backdrop-filter:blur(26px) saturate(1.25);backdrop-filter:blur(26px) saturate(1.25);border:1px solid var(--line);box-shadow:0 12px 36px rgba(0,0,0,.45);z-index:9000;overflow-x:auto;scrollbar-width:none;touch-action:pan-x}
+#dock::-webkit-scrollbar{display:none}
+#dock button{flex:none;width:46px;height:46px;border-radius:50%;border:0;background:transparent;color:var(--ink);display:grid;place-items:center;position:relative;padding:0}
+#dock button svg{width:24px;height:24px}
+#dock button:active{background:var(--chip-hi)}
+#dock button.run{background:var(--chip)}
+#dock button.run.vis::after{content:"";position:absolute;bottom:3px;left:50%;width:14px;height:3px;margin-left:-7px;border-radius:2px;background:var(--ink)}
+#dock .sep{flex:none;width:1px;height:26px;background:var(--line);margin:0 2px}
+
+/* Start */
+#start{position:fixed;inset:0;z-index:10000;display:flex;align-items:center;justify-content:center;padding:max(20px,env(safe-area-inset-top,0px)) max(20px,env(safe-area-inset-right,0px)) max(20px,env(safe-area-inset-bottom,0px)) max(20px,env(safe-area-inset-left,0px));background:radial-gradient(120% 90% at 30% 20%,#27324a 0%,#10141f 55%,#05070c 100%)}
+#start.gone{display:none}
+.card{max-width:380px;width:100%;display:flex;flex-direction:column;gap:14px}
+.card h1{margin:0;font:700 30px/1.1 var(--font);letter-spacing:-.01em}
+.card p{margin:0;color:var(--ink-dim)}
+.card .btn{padding:15px 18px;font-size:16px;border-radius:18px}
+.card .btn.go{background:var(--accent);color:#06101f}
+#msg{color:#ffb4a8;min-height:1.35em}
+
+/* app internals */
+.big{font:300 56px/1 var(--font);font-variant-numeric:tabular-nums;text-align:center;margin:16px 0 6px;letter-spacing:-.02em}
+.dim{color:var(--ink-dim);text-align:center}
+textarea.note{width:100%;height:100%;min-height:120px;resize:none;border:0;outline:0;background:transparent;color:var(--ink);font:16px/1.5 var(--font);padding:4px 0}
+.calc{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.calc .out{grid-column:1/-1;text-align:right;font:300 40px/1.2 var(--font);padding:4px 6px 8px;overflow:hidden;white-space:nowrap;font-variant-numeric:tabular-nums}
+.calc button{height:50px;border:0;border-radius:16px;background:var(--chip);color:var(--ink);font:500 20px var(--font)}
+.calc button.op{background:rgba(110,168,255,.35)}
+.calc button:active{background:var(--chip-hi)}
+.calc .z{grid-column:span 2}
+.row{display:flex;gap:10px;justify-content:center;margin-top:14px;flex-wrap:wrap}
+.draw{display:flex;flex-direction:column;height:100%;gap:8px}
+.draw canvas{flex:1;min-height:0;width:100%;border-radius:14px;background:rgba(255,255,255,.06);touch-action:none}
+.sw{display:flex;gap:10px;align-items:center}
+.sw i{width:28px;height:28px;border-radius:50%;border:2px solid transparent;display:block}
+.sw i.sel{border-color:#fff}
+.web{display:flex;flex-direction:column;height:100%;gap:8px}
+.web form{display:flex;gap:8px}
+.web input{flex:1;min-width:0;border:1px solid var(--line);background:rgba(255,255,255,.08);color:var(--ink);border-radius:14px;padding:10px 12px;font:15px var(--font);outline:0;user-select:text;-webkit-user-select:text}
+.web iframe{flex:1;min-height:0;width:100%;border:0;border-radius:14px;background:#fff}
+.web .hint{font-size:12px;color:var(--ink-dim)}
+.set{display:flex;flex-direction:column;gap:14px;padding-top:6px}
+.set label{display:flex;flex-direction:column;gap:6px;font-weight:600;font-size:13px}
+.set input[type=range]{width:100%;accent-color:var(--accent)}
+.seg{display:flex;gap:8px;flex-wrap:wrap}
+</style>
+</head>
+<body>
+<div id="room">
+  <video id="cam" playsinline muted autoplay></video>
+  <div id="world"></div>
+</div>
+<div id="status"><span id="clock">--:--</span><span id="bat"></span></div>
+<nav id="dock" aria-label="Barra de apps"></nav>
+
+<div id="start">
+  <div class="card">
+    <h1>Quest Janelas</h1>
+    <p>Painel de apps com várias janelas flutuando sobre a imagem da câmera do celular.</p>
+    <button class="btn go" id="enter">Entrar com a câmera</button>
+    <button class="btn" id="enterNo">Entrar sem câmera</button>
+    <div id="msg" role="status"></div>
+  </div>
+</div>
+
+<script>
+(function(){
+"use strict";
+const $=(s,r=document)=>r.querySelector(s);
+const ico=p=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`;
+const I={
+ grid:'<rect x="4" y="4" width="6" height="6" rx="1.5"/><rect x="14" y="4" width="6" height="6" rx="1.5"/><rect x="4" y="14" width="6" height="6" rx="1.5"/><rect x="14" y="14" width="6" height="6" rx="1.5"/>',
+ clock:'<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>',
+ note:'<path d="M6 4h9l3 3v13H6z"/><path d="M9 11h6M9 15h6"/>',
+ calc:'<rect x="5" y="3.5" width="14" height="17" rx="2.5"/><path d="M8.5 8h7M9 12.5h.01M12 12.5h.01M15 12.5h.01M9 16h.01M12 16h.01M15 16h.01"/>',
+ stop:'<circle cx="12" cy="13.5" r="7"/><path d="M12 13.5V10M9.5 3.5h5M18 7l1.2-1.2"/>',
+ brush:'<path d="M14.5 5.5 18.5 9.5 9 19H5v-4z"/><path d="M13 7l4 4"/>',
+ globe:'<circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c2.5 2.5 3.5 5.5 3.5 8.5s-1 6-3.5 8.5c-2.5-2.5-3.5-5.5-3.5-8.5s1-6 3.5-8.5z"/>',
+ gear:'<circle cx="12" cy="12" r="3"/><path d="M12 3v2.5M12 18.5V21M3 12h2.5M18.5 12H21M5.6 5.6l1.8 1.8M16.6 16.6l1.8 1.8M18.4 5.6l-1.8 1.8M7.4 16.6l-1.8 1.8"/>',
+ center:'<circle cx="12" cy="12" r="3"/><path d="M12 3v4M12 17v4M3 12h4M17 12h4"/>',
+ full:'<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>',
+ x:'<path d="M6 6l12 12M18 6 6 18"/>',
+ minus:'<path d="M6 12h12"/>'
+};
+
+/* ---------- câmera ---------- */
+const video=$('#cam');
+let stream=null, facing='environment';
+async function startCam(){
+  stopCam();
+  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia) throw new Error('Este navegador não oferece acesso à câmera.');
+  stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:facing},width:{ideal:1280}},audio:false});
+  video.srcObject=stream;
+  await video.play().catch(()=>{});
+  document.body.classList.add('cam-on');
+}
+function stopCam(){
+  if(stream){stream.getTracks().forEach(t=>t.stop());stream=null}
+  video.srcObject=null;
+  document.body.classList.remove('cam-on');
+}
+const camOn=()=>!!stream;
+
+/* ---------- mundo e giroscópio ---------- */
+const world=$('#world');
+let T={x:0,y:0}, goal={x:0,y:0}, base={x:0,y:0};
+let gyroOn=false, ref=null, last=null;
+const wrap=d=>{while(d>180)d-=360;while(d<-180)d+=360;return d};
+function onOri(e){
+  if(e.alpha==null||e.beta==null||e.gamma==null)return;
+  const r=Math.PI/180,a=e.alpha*r,b=e.beta*r,g=e.gamma*r;
+  const zx=Math.cos(a)*Math.sin(g)+Math.sin(a)*Math.sin(b)*Math.cos(g);
+  const zy=Math.sin(a)*Math.sin(g)-Math.cos(a)*Math.sin(b)*Math.cos(g);
+  const zz=Math.cos(b)*Math.cos(g);
+  const yaw=Math.atan2(-zx,-zy)/r;
+  const pitch=Math.asin(Math.max(-1,Math.min(1,-zz)))/r;
+  last={yaw,pitch};
+  if(!gyroOn)return;
+  if(!ref)ref={yaw,pitch};
+  const ppd=innerWidth/(innerWidth<innerHeight?45:65);
+  goal.x=base.x-wrap(yaw-ref.yaw)*ppd;
+  goal.y=base.y+(pitch-ref.pitch)*ppd;
+}
+async function setGyro(on){
+  if(on){
+    try{
+      if(typeof DeviceOrientationEvent!=='undefined'&&typeof DeviceOrientationEvent.requestPermission==='function'){
+        const r=await DeviceOrientationEvent.requestPermission();
+        if(r!=='granted')return false;
+      }
+    }catch(e){return false}
+    base={x:T.x,y:T.y};ref=last?{...last}:null;gyroOn=true;
+  }else{gyroOn=false;goal={x:T.x,y:T.y}}
+  return true;
+}
+function recenter(){
+  base={x:0,y:0};goal={x:0,y:0};
+  if(!gyroOn){T={x:0,y:0}}
+  ref=last?{...last}:null;
+}
+addEventListener('deviceorientation',onOri,true);
+(function loop(){
+  T.x+=(goal.x-T.x)*.22;T.y+=(goal.y-T.y)*.22;
+  world.style.transform=`translate3d(${T.x.toFixed(1)}px,${T.y.toFixed(1)}px,0)`;
+  requestAnimationFrame(loop);
+})();
+
+/* ---------- gerenciador de janelas ---------- */
+let zTop=10,uid=0;
+const wins=[];
+function focusWin(w){
+  wins.forEach(o=>o.el.classList.toggle('focus',o===w));
+  w.el.style.zIndex=++zTop;
+  renderDock();
+}
+function showWin(w){w.el.classList.remove('min');focusWin(w)}
+function closeWin(w){
+  if(w.onClose)w.onClose();
+  w.el.remove();
+  wins.splice(wins.indexOf(w),1);
+  renderDock();
+}
+function openApp(id){
+  const app=APPS.find(a=>a.id===id);
+  if(!app)return;
+  if(!app.multi){
+    const ex=wins.find(w=>w.app===app);
+    if(ex){showWin(ex);return ex}
+  }
+  const el=document.createElement('section');
+  el.className='win';
+  const W=Math.min(app.w,innerWidth-24),H=Math.min(app.h,innerHeight-150);
+  const n=wins.length%5;
+  let sx=(innerWidth-W)/2+(n-2)*24, sy=(innerHeight-H)/2-24+(n-2)*24;
+  sx=Math.max(8,Math.min(innerWidth-W-8,sx));
+  sy=Math.max(58,Math.min(innerHeight-H-90,sy));
+  el.style.cssText=`width:${W}px;height:${H}px;left:${sx-T.x}px;top:${sy-T.y}px`;
+  el.innerHTML=`<header class="bar"><span class="ti">${ico(app.icon)}</span><span class="t"></span><button data-a="min" aria-label="Minimizar">${ico(I.minus)}</button><button data-a="x" aria-label="Fechar">${ico(I.x)}</button></header><div class="wbody"></div><div class="grip" aria-hidden="true"></div>`;
+  $('.t',el).textContent=app.name;
+  const w={id:++uid,app,el,onClose:null};
+  wins.push(w);
+  world.appendChild(el);
+  app.mount($('.wbody',el),w);
+  el.addEventListener('pointerdown',()=>{if(!el.classList.contains('focus'))focusWin(w)},true);
+  $('.bar',el).addEventListener('pointerdown',e=>{
+    if(e.target.closest('button'))return;
+    drag(e,el,(dx,dy,s)=>{el.style.left=s.l+dx+'px';el.style.top=s.t+dy+'px'});
+  });
+  $('.grip',el).addEventListener('pointerdown',e=>{
+    drag(e,el,(dx,dy,s)=>{
+      el.style.width=Math.max(220,s.w+dx)+'px';
+      el.style.height=Math.max(170,s.h+dy)+'px';
+    });
+  });
+  el.addEventListener('click',e=>{
+    const b=e.target.closest('.bar button');if(!b)return;
+    if(b.dataset.a==='x')closeWin(w);
+    else{el.classList.add('min');el.classList.remove('focus');renderDock()}
+  });
+  focusWin(w);
+  return w;
+}
+function drag(e,el,fn){
+  e.preventDefault();
+  const s={x:e.clientX,y:e.clientY,l:el.offsetLeft,t:el.offsetTop,w:el.offsetWidth,h:el.offsetHeight};
+  const tgt=e.currentTarget;
+  try{tgt.setPointerCapture(e.pointerId)}catch(_){}
+  const mv=ev=>fn(ev.clientX-s.x,ev.clientY-s.y,s);
+  const up=()=>{tgt.removeEventListener('pointermove',mv);tgt.removeEventListener('pointerup',up);tgt.removeEventListener('pointercancel',up)};
+  tgt.addEventListener('pointermove',mv);
+  tgt.addEventListener('pointerup',up);
+  tgt.addEventListener('pointercancel',up);
+}
+
+/* ---------- dock ---------- */
+const dock=$('#dock');
+function dBtn(icon,label,fn,cls){
+  const b=document.createElement('button');
+  b.innerHTML=ico(icon);b.setAttribute('aria-label',label);b.title=label;
+  if(cls)b.className=cls;
+  b.addEventListener('click',fn);
+  return b;
+}
+function renderDock(){
+  dock.textContent='';
+  dock.appendChild(dBtn(I.grid,'Todos os apps',()=>openApp('launcher')));
+  if(wins.length){const s=document.createElement('i');s.className='sep';dock.appendChild(s)}
+  wins.forEach(w=>{
+    const vis=!w.el.classList.contains('min');
+    const b=dBtn(w.app.icon,w.app.name,()=>{
+      if(vis&&w.el.classList.contains('focus')){w.el.classList.add('min');w.el.classList.remove('focus');renderDock()}
+      else showWin(w);
+    },'run'+(vis?' vis':''));
+    dock.appendChild(b);
+  });
+  const s=document.createElement('i');s.className='sep';dock.appendChild(s);
+  dock.appendChild(dBtn(I.center,'Recentralizar janelas',recenter));
+  dock.appendChild(dBtn(I.full,'Tela cheia',toggleFull));
+}
+function toggleFull(){
+  const d=document,r=d.documentElement;
+  if(d.fullscreenElement){d.exitFullscreen&&d.exitFullscreen()}
+  else if(r.requestFullscreen){r.requestFullscreen({navigationUI:'hide'}).catch(()=>{})}
+}
+
+/* ---------- status ---------- */
+function tick(){
+  const d=new Date();
+  $('#clock').textContent=d.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'});
+}
+tick();setInterval(tick,15000);
+if(navigator.getBattery){
+  navigator.getBattery().then(b=>{
+    const u=()=>{$('#bat').textContent=Math.round(b.level*100)+'%'};
+    u();b.addEventListener('levelchange',u);
+  }).catch(()=>{});
+}
+
+/* ---------- apps ---------- */
+const alive=el=>el.isConnected;
+const APPS=[
+ {id:'launcher',name:'Apps',icon:I.grid,w:360,h:430,bg:'#4b5a7a,#2c3750',hidden:true,mount(b){
+   const g=document.createElement('div');g.className='apps';
+   APPS.filter(a=>!a.hidden).forEach(a=>{
+     const t=document.createElement('button');t.className='app';
+     t.innerHTML=`<span class="tile" style="background:linear-gradient(150deg,${a.bg.split(',')[0]},${a.bg.split(',')[1]})">${ico(a.icon)}</span><span></span>`;
+     t.lastChild.textContent=a.name;
+     t.addEventListener('click',()=>openApp(a.id));
+     g.appendChild(t);
+   });
+   b.appendChild(g);
+ }},
+ {id:'relogio',name:'Relógio',icon:I.clock,w:300,h:230,bg:'#3d7bff,#2447b8',mount(b,w){
+   b.innerHTML='<div class="big" id="t"></div><div class="dim" id="d"></div>';
+   const t=$('#t',b),d=$('#d',b);
+   const u=()=>{const n=new Date();
+     t.textContent=n.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit',second:'2-digit'});
+     d.textContent=n.toLocaleDateString('pt-BR',{weekday:'long',day:'numeric',month:'long'});};
+   u();const iv=setInterval(()=>alive(b)?u():clearInterval(iv),1000);
+ }},
+ {id:'notas',name:'Notas',icon:I.note,w:340,h:340,bg:'#f2b134,#c9801a',mount(b){
+   const ta=document.createElement('textarea');ta.className='note';ta.placeholder='Escreva aqui…';
+   try{ta.value=localStorage.getItem('quest-notas')||''}catch(e){}
+   ta.addEventListener('input',()=>{try{localStorage.setItem('quest-notas',ta.value)}catch(e){}});
+   b.style.padding='4px 16px 16px';b.appendChild(ta);
+ }},
+ {id:'calc',name:'Calculadora',icon:I.calc,w:300,h:440,multi:true,bg:'#43c59e,#1f8a6c',mount(b){
+   let disp='0',acc=null,op=null,fresh=true;
+   const wrap=document.createElement('div');wrap.className='calc';
+   const out=document.createElement('div');out.className='out';wrap.appendChild(out);
+   const fmt=x=>String(+Number(x).toFixed(10));
+   const show=()=>{out.textContent=disp.replace('.',',')};
+   const calc=(a,c,o)=>o==='+'?a+c:o==='−'?a-c:o==='×'?a*c:o==='÷'?(c===0?NaN:a/c):c;
+   const keys=['C','±','%','÷','7','8','9','×','4','5','6','−','1','2','3','+','0',',','='];
+   keys.forEach(k=>{
+     const bt=document.createElement('button');bt.textContent=k;
+     if('÷×−+='.includes(k))bt.className='op';
+     if(k==='0')bt.classList.add('z');
+     bt.addEventListener('click',()=>{
+       if(/\d/.test(k)){disp=fresh||disp==='0'?k:disp+k;fresh=false}
+       else if(k===','){if(fresh){disp='0.';fresh=false}else if(!disp.includes('.'))disp+='.'}
+       else if(k==='C'){disp='0';acc=null;op=null;fresh=true}
+       else if(k==='±'){disp=fmt(-parseFloat(disp))}
+       else if(k==='%'){disp=fmt(parseFloat(disp)/100)}
+       else if(k==='='){if(op!==null&&acc!==null){disp=fmt(calc(acc,parseFloat(disp),op));acc=null;op=null;fresh=true}}
+       else{
+         if(op!==null&&acc!==null&&!fresh){acc=calc(acc,parseFloat(disp),op);disp=fmt(acc)}
+         else acc=parseFloat(disp);
+         op=k;fresh=true;
+       }
+       if(disp==='NaN')disp='Erro';
+       show();
+     });
+     wrap.appendChild(bt);
+   });
+   show();b.appendChild(wrap);
+ }},
+ {id:'cron',name:'Cronômetro',icon:I.stop,w:300,h:250,multi:true,bg:'#ff6b6b,#c23b4e',mount(b){
+   b.innerHTML='<div class="big" id="t">00:00.00</div><div class="row"><button class="btn" id="g">Iniciar</button><button class="btn" id="r">Zerar</button></div>';
+   let run=false,t0=0,el=0,iv=null;
+   const t=$('#t',b),g=$('#g',b),r=$('#r',b);
+   const paint=()=>{const ms=el+(run?performance.now()-t0:0);
+     const m=Math.floor(ms/60000),s=Math.floor(ms/1000)%60,c=Math.floor(ms/10)%100;
+     t.textContent=String(m).padStart(2,'0')+':'+String(s).padStart(2,'0')+'.'+String(c).padStart(2,'0');};
+   g.addEventListener('click',()=>{
+     if(run){el+=performance.now()-t0;run=false;clearInterval(iv);g.textContent='Continuar';g.classList.remove('on')}
+     else{t0=performance.now();run=true;iv=setInterval(()=>alive(b)?paint():clearInterval(iv),47);g.textContent='Pausar';g.classList.add('on')}
+     paint();
+   });
+   r.addEventListener('click',()=>{el=0;t0=performance.now();paint()});
+ }},
+ {id:'rabisco',name:'Rabisco',icon:I.brush,w:340,h:380,multi:true,bg:'#b46cff,#6f3fd0',mount(b){
+   b.style.padding='0 12px 12px';
+   const box=document.createElement('div');box.className='draw';
+   const sw=document.createElement('div');sw.className='sw';
+   const cols=['#ffffff','#ff6b6b','#ffd166','#5eead4','#6ea8ff'];
+   let col=cols[0];
+   cols.forEach((c,i)=>{const d=document.createElement('i');d.style.background=c;if(!i)d.className='sel';
+     d.addEventListener('click',()=>{col=c;sw.querySelectorAll('i').forEach(x=>x.classList.remove('sel'));d.classList.add('sel')});sw.appendChild(d)});
+   const clr=document.createElement('button');clr.className='btn';clr.textContent='Limpar';clr.style.marginLeft='auto';clr.style.padding='7px 12px';
+   sw.appendChild(clr);
+   const cv=document.createElement('canvas');
+   box.appendChild(sw);box.appendChild(cv);b.appendChild(box);
+   const ctx=cv.getContext('2d');
+   const fit=()=>{
+     const r=cv.getBoundingClientRect();if(!r.width)return;
+     const tmp=document.createElement('canvas');tmp.width=cv.width;tmp.height=cv.height;
+     if(cv.width)tmp.getContext('2d').drawImage(cv,0,0);
+     cv.width=Math.round(r.width);cv.height=Math.round(r.height);
+     ctx.drawImage(tmp,0,0);ctx.lineCap='round';ctx.lineJoin='round';
+   };
+   new ResizeObserver(fit).observe(cv);
+   clr.addEventListener('click',()=>ctx.clearRect(0,0,cv.width,cv.height));
+   let down=false,lx=0,ly=0;
+   const pt=e=>{const r=cv.getBoundingClientRect();return[(e.clientX-r.left)*cv.width/r.width,(e.clientY-r.top)*cv.height/r.height]};
+   cv.addEventListener('pointerdown',e=>{down=true;[lx,ly]=pt(e);cv.setPointerCapture(e.pointerId);
+     ctx.fillStyle=col;ctx.beginPath();ctx.arc(lx,ly,2.5,0,7);ctx.fill()});
+   cv.addEventListener('pointermove',e=>{if(!down)return;const[x,y]=pt(e);
+     ctx.strokeStyle=col;ctx.lineWidth=5;ctx.beginPath();ctx.moveTo(lx,ly);ctx.lineTo(x,y);ctx.stroke();lx=x;ly=y});
+   const end=()=>{down=false};
+   cv.addEventListener('pointerup',end);cv.addEventListener('pointercancel',end);
+ }},
+ {id:'web',name:'Navegador',icon:I.globe,w:360,h:460,multi:true,bg:'#38bdf8,#2563b8',mount(b){
+   b.style.padding='0 12px 12px';
+   b.innerHTML='<div class="web"><form><input type="text" inputmode="url" autocapitalize="off" autocomplete="off" placeholder="Digite um endereço"><button class="btn" type="submit">Ir</button></form><div class="hint">Alguns sites não aceitam abrir dentro de uma janela.</div><iframe sandbox="allow-scripts allow-same-origin allow-forms allow-popups" referrerpolicy="no-referrer"></iframe></div>';
+   const f=$('form',b),inp=$('input',b),fr=$('iframe',b);
+   f.addEventListener('submit',e=>{
+     e.preventDefault();let v=inp.value.trim();if(!v)return;
+     if(!/^https?:\/\//i.test(v)){v=v.includes(' ')||!v.includes('.')?'https://duckduckgo.com/?q='+encodeURIComponent(v):'https://'+v}
+     fr.src=v;
+   });
+ }},
+ {id:'config',name:'Ajustes',icon:I.gear,w:340,h:430,bg:'#8a94a8,#4a5468',mount(b){
+   b.innerHTML=`<div class="set">
+     <label>Câmera<div class="seg"><button class="btn" data-c="on">Ligar</button><button class="btn" data-c="off">Desligar</button><button class="btn" data-c="flip">Trocar frontal/traseira</button></div></label>
+     <label>Transparência das janelas<input type="range" min="25" max="95" value="72" id="ga"></label>
+     <label>Janelas fixas no espaço<div class="seg"><button class="btn" id="gy">Desativado</button><button class="btn" id="rc">Recentralizar</button></div></label>
+     <div class="dim" style="text-align:left;font-size:12px" id="gm">Com isso ligado, as janelas ficam paradas no ambiente e você gira o celular para olhar ao redor.</div>
+   </div>`;
+   b.addEventListener('click',async e=>{
+     const c=e.target.closest('[data-c]');if(!c)return;
+     try{
+       if(c.dataset.c==='on')await startCam();
+       else if(c.dataset.c==='off')stopCam();
+       else{facing=facing==='environment'?'user':'environment';if(camOn())await startCam()}
+     }catch(err){$('#gm',b).textContent='Não consegui abrir a câmera. Verifique a permissão do navegador.'}
+   });
+   $('#ga',b).addEventListener('input',e=>document.documentElement.style.setProperty('--ga',e.target.value/100));
+   const gy=$('#gy',b);
+   gy.addEventListener('click',async()=>{
+     const next=!gyroOn;const ok=await setGyro(next);
+     if(!ok){$('#gm',b).textContent='O navegador não liberou os sensores de movimento.';return}
+     gy.textContent=gyroOn?'Ativado':'Desativado';gy.classList.toggle('on',gyroOn);
+   });
+   $('#rc',b).addEventListener('click',recenter);
+   gy.textContent=gyroOn?'Ativado':'Desativado';gy.classList.toggle('on',gyroOn);
+ }}
+];
+
+/* ---------- início ---------- */
+const startEl=$('#start'),msg=$('#msg');
+function begin(){
+  startEl.classList.add('gone');
+  renderDock();
+  openApp('launcher');
+}
+$('#enter').addEventListener('click',async()=>{
+  msg.textContent='';
+  try{await startCam();}
+  catch(e){
+    msg.textContent='Não consegui abrir a câmera. Permita o acesso quando o navegador perguntar e abra este arquivo pelo Chrome. Você também pode entrar sem câmera.';
+    return;
+  }
+  try{document.documentElement.requestFullscreen&&await document.documentElement.requestFullscreen({navigationUI:'hide'})}catch(e){}
+  begin();
+});
+$('#enterNo').addEventListener('click',begin);
+renderDock();
+})();
+</script>
+</body>
+</html>
