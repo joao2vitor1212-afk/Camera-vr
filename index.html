@@ -43,12 +43,32 @@ body.cam-on #cam{opacity:1}
 .btn:active{background:var(--chip-hi)}
 .btn.on{background:var(--accent);color:#06101f}
 
-/* Launcher */
-.apps{display:grid;grid-template-columns:repeat(auto-fill,minmax(78px,1fr));gap:14px 8px;padding-top:6px}
-.app{display:flex;flex-direction:column;align-items:center;gap:7px;background:none;border:0;color:var(--ink);font:500 12px var(--font);padding:4px 0}
-.tile{width:58px;height:58px;border-radius:18px;display:grid;place-items:center;box-shadow:inset 0 1px 0 rgba(255,255,255,.28),0 6px 14px rgba(0,0,0,.3)}
-.tile svg{width:28px;height:28px;color:#fff}
-.app:active .tile{transform:scale(.94)}
+/* Launcher estilo Quest */
+.win.launcher{border-radius:28px}
+.win.launcher .bar{order:3;height:40px;justify-content:center;padding:0 8px;border-top:1px solid var(--line)}
+.win.launcher .bar .ti{display:none}
+.win.launcher .bar .t{flex:none;font-size:13px;color:var(--ink-dim);font-weight:600}
+.win.launcher .wbody{padding:0;overflow:hidden;display:flex}
+.lt{display:flex;flex:1;min-width:0;min-height:0}
+.side{flex:none;width:66px;display:flex;flex-direction:column;gap:6px;padding:14px 8px;border-right:1px solid var(--line)}
+.side button{display:flex;flex-direction:column;align-items:center;gap:4px;border:0;border-radius:16px;background:none;color:var(--ink-dim);font:600 10px var(--font);padding:9px 0}
+.side button svg{width:22px;height:22px}
+.side button.sel{background:var(--chip-hi);color:var(--ink)}
+.main{flex:1;min-width:0;display:flex;flex-direction:column;padding:12px 12px 0}
+.top{display:flex;gap:8px;align-items:center;flex:none;margin-bottom:12px}
+.top input{flex:1;min-width:0;border:0;border-radius:999px;background:var(--chip);color:var(--ink);padding:9px 14px;font:14px var(--font);outline:0;user-select:text;-webkit-user-select:text}
+.top input::placeholder{color:var(--ink-dim)}
+.chip{flex:none;border-radius:999px;background:var(--chip);padding:9px 12px;font:600 12px var(--font);color:var(--ink)}
+.apps{flex:1;min-height:0;overflow-y:auto;touch-action:pan-y;display:grid;grid-template-columns:repeat(auto-fill,minmax(88px,1fr));gap:14px 10px;align-content:start;padding-bottom:14px}
+.app{display:flex;flex-direction:column;gap:6px;background:none;border:0;color:var(--ink);font:600 11px var(--font);padding:0;text-align:left}
+.tile{width:100%;aspect-ratio:1;border-radius:16px;display:grid;place-items:center;box-shadow:inset 0 1px 0 rgba(255,255,255,.28),0 6px 14px rgba(0,0,0,.3)}
+.tile svg{width:38%;height:38%;color:#fff}
+.app:active .tile{transform:scale(.96)}
+.app .n{padding:0 2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.empty{color:var(--ink-dim);padding:20px 4px;grid-column:1/-1}
+.dclock{flex:none;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:0 8px 0 12px;line-height:1.15;font-variant-numeric:tabular-nums}
+.dclock b{font-size:13px}
+.dclock span{font-size:10px;color:var(--ink-dim)}
 
 /* Dock */
 #status{position:fixed;left:50%;top:calc(10px + env(safe-area-inset-top,0px));transform:translateX(-50%);padding:6px 14px;border-radius:999px;background:var(--glass);-webkit-backdrop-filter:blur(20px);backdrop-filter:blur(20px);border:1px solid var(--line);font-size:13px;font-weight:600;font-variant-numeric:tabular-nums;display:flex;gap:10px;z-index:9000}
@@ -104,7 +124,6 @@ textarea.note{width:100%;height:100%;min-height:120px;resize:none;border:0;outli
   <video id="cam" playsinline muted autoplay></video>
   <div id="world"></div>
 </div>
-<div id="status"><span id="clock">--:--</span><span id="bat"></span></div>
 <nav id="dock" aria-label="Barra de apps"></nav>
 
 <div id="start">
@@ -131,6 +150,7 @@ const I={
  brush:'<path d="M14.5 5.5 18.5 9.5 9 19H5v-4z"/><path d="M13 7l4 4"/>',
  globe:'<circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c2.5 2.5 3.5 5.5 3.5 8.5s-1 6-3.5 8.5c-2.5-2.5-3.5-5.5-3.5-8.5s1-6 3.5-8.5z"/>',
  gear:'<circle cx="12" cy="12" r="3"/><path d="M12 3v2.5M12 18.5V21M3 12h2.5M18.5 12H21M5.6 5.6l1.8 1.8M16.6 16.6l1.8 1.8M18.4 5.6l-1.8 1.8M7.4 16.6l-1.8 1.8"/>',
+ cam:'<path d="M4 8h3l1.5-2h7L17 8h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>',
  center:'<circle cx="12" cy="12" r="3"/><path d="M12 3v4M12 17v4M3 12h4M17 12h4"/>',
  full:'<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>',
  x:'<path d="M6 6l12 12M18 6 6 18"/>',
@@ -222,7 +242,7 @@ function openApp(id){
     if(ex){showWin(ex);return ex}
   }
   const el=document.createElement('section');
-  el.className='win';
+  el.className='win'+(app.cls?' '+app.cls:'');
   const W=Math.min(app.w,innerWidth-24),H=Math.min(app.h,innerHeight-150);
   const n=wins.length%5;
   let sx=(innerWidth-W)/2+(n-2)*24, sy=(innerHeight-H)/2-24+(n-2)*24;
@@ -277,6 +297,7 @@ function dBtn(icon,label,fn,cls){
 }
 function renderDock(){
   dock.textContent='';
+  const dc=document.createElement('div');dc.className='dclock';dc.innerHTML='<b id="clock">--:--</b><span id="bat"></span>';dock.appendChild(dc);
   dock.appendChild(dBtn(I.grid,'Todos os apps',()=>openApp('launcher')));
   if(wins.length){const s=document.createElement('i');s.className='sep';dock.appendChild(s)}
   wins.forEach(w=>{
@@ -290,6 +311,7 @@ function renderDock(){
   const s=document.createElement('i');s.className='sep';dock.appendChild(s);
   dock.appendChild(dBtn(I.center,'Recentralizar janelas',recenter));
   dock.appendChild(dBtn(I.full,'Tela cheia',toggleFull));
+  tick();
 }
 function toggleFull(){
   const d=document,r=d.documentElement;
@@ -298,14 +320,16 @@ function toggleFull(){
 }
 
 /* ---------- status ---------- */
+let batTxt='';
 function tick(){
-  const d=new Date();
-  $('#clock').textContent=d.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'});
+  const c=$('#clock'),bt=$('#bat');
+  if(c)c.textContent=new Date().toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'});
+  if(bt)bt.textContent=batTxt;
 }
-tick();setInterval(tick,15000);
+setInterval(tick,15000);
 if(navigator.getBattery){
   navigator.getBattery().then(b=>{
-    const u=()=>{$('#bat').textContent=Math.round(b.level*100)+'%'};
+    const u=()=>{batTxt=Math.round(b.level*100)+'%';tick()};
     u();b.addEventListener('levelchange',u);
   }).catch(()=>{});
 }
@@ -313,18 +337,38 @@ if(navigator.getBattery){
 /* ---------- apps ---------- */
 const alive=el=>el.isConnected;
 const APPS=[
- {id:'launcher',name:'Apps',icon:I.grid,w:360,h:430,bg:'#4b5a7a,#2c3750',hidden:true,mount(b){
-   const g=document.createElement('div');g.className='apps';
-   APPS.filter(a=>!a.hidden).forEach(a=>{
-     const t=document.createElement('button');t.className='app';
-     t.innerHTML=`<span class="tile" style="background:linear-gradient(150deg,${a.bg.split(',')[0]},${a.bg.split(',')[1]})">${ico(a.icon)}</span><span></span>`;
-     t.lastChild.textContent=a.name;
-     t.addEventListener('click',()=>openApp(a.id));
-     g.appendChild(t);
+ {id:'launcher',name:'Apps',icon:I.grid,w:540,h:440,cls:'launcher',hidden:true,mount(b){
+   const cats=[['Tudo',I.grid],['Úteis',I.calc],['Criar',I.brush],['Internet',I.globe],['Sistema',I.gear]];
+   b.innerHTML='<div class="lt"><nav class="side"></nav><div class="main"><div class="top"><input type="search" placeholder="Pesquisar apps" aria-label="Pesquisar apps" autocomplete="off"><span class="chip">Todos</span></div><div class="apps"></div></div></div>';
+   const side=$('.side',b),grid=$('.apps',b),q=$('input',b),chip=$('.chip',b);
+   let cat='Tudo';
+   const draw=()=>{
+     const term=q.value.trim().toLowerCase();
+     grid.textContent='';
+     const list=APPS.filter(a=>!a.hidden&&(cat==='Tudo'||a.cat===cat)&&a.name.toLowerCase().includes(term));
+     if(!list.length){const e=document.createElement('div');e.className='empty';e.textContent='Nenhum app encontrado.';grid.appendChild(e);return}
+     list.forEach(a=>{
+       const t=document.createElement('button');t.className='app';
+       t.innerHTML=`<span class="tile" style="background:linear-gradient(150deg,${a.bg.split(',')[0]},${a.bg.split(',')[1]})">${ico(a.icon)}</span><span class="n"></span>`;
+       t.lastChild.textContent=a.name;
+       t.addEventListener('click',()=>openApp(a.id));
+       grid.appendChild(t);
+     });
+   };
+   cats.forEach(([n,ic])=>{
+     const bt=document.createElement('button');
+     bt.innerHTML=ico(ic)+'<span></span>';bt.lastChild.textContent=n;
+     if(n===cat)bt.classList.add('sel');
+     bt.addEventListener('click',()=>{
+       cat=n;chip.textContent=n==='Tudo'?'Todos':n;
+       side.querySelectorAll('button').forEach(x=>x.classList.remove('sel'));bt.classList.add('sel');draw();
+     });
+     side.appendChild(bt);
    });
-   b.appendChild(g);
+   q.addEventListener('input',draw);
+   draw();
  }},
- {id:'relogio',name:'Relógio',icon:I.clock,w:300,h:230,bg:'#3d7bff,#2447b8',mount(b,w){
+ {id:'relogio',cat:'Úteis',name:'Relógio',icon:I.clock,w:300,h:230,bg:'#3d7bff,#2447b8',mount(b,w){
    b.innerHTML='<div class="big" id="t"></div><div class="dim" id="d"></div>';
    const t=$('#t',b),d=$('#d',b);
    const u=()=>{const n=new Date();
@@ -332,13 +376,13 @@ const APPS=[
      d.textContent=n.toLocaleDateString('pt-BR',{weekday:'long',day:'numeric',month:'long'});};
    u();const iv=setInterval(()=>alive(b)?u():clearInterval(iv),1000);
  }},
- {id:'notas',name:'Notas',icon:I.note,w:340,h:340,bg:'#f2b134,#c9801a',mount(b){
+ {id:'notas',cat:'Úteis',name:'Notas',icon:I.note,w:340,h:340,bg:'#f2b134,#c9801a',mount(b){
    const ta=document.createElement('textarea');ta.className='note';ta.placeholder='Escreva aqui…';
    try{ta.value=localStorage.getItem('quest-notas')||''}catch(e){}
    ta.addEventListener('input',()=>{try{localStorage.setItem('quest-notas',ta.value)}catch(e){}});
    b.style.padding='4px 16px 16px';b.appendChild(ta);
  }},
- {id:'calc',name:'Calculadora',icon:I.calc,w:300,h:440,multi:true,bg:'#43c59e,#1f8a6c',mount(b){
+ {id:'calc',cat:'Úteis',name:'Calculadora',icon:I.calc,w:300,h:440,multi:true,bg:'#43c59e,#1f8a6c',mount(b){
    let disp='0',acc=null,op=null,fresh=true;
    const wrap=document.createElement('div');wrap.className='calc';
    const out=document.createElement('div');out.className='out';wrap.appendChild(out);
@@ -369,7 +413,7 @@ const APPS=[
    });
    show();b.appendChild(wrap);
  }},
- {id:'cron',name:'Cronômetro',icon:I.stop,w:300,h:250,multi:true,bg:'#ff6b6b,#c23b4e',mount(b){
+ {id:'cron',cat:'Úteis',name:'Cronômetro',icon:I.stop,w:300,h:250,multi:true,bg:'#ff6b6b,#c23b4e',mount(b){
    b.innerHTML='<div class="big" id="t">00:00.00</div><div class="row"><button class="btn" id="g">Iniciar</button><button class="btn" id="r">Zerar</button></div>';
    let run=false,t0=0,el=0,iv=null;
    const t=$('#t',b),g=$('#g',b),r=$('#r',b);
@@ -383,7 +427,7 @@ const APPS=[
    });
    r.addEventListener('click',()=>{el=0;t0=performance.now();paint()});
  }},
- {id:'rabisco',name:'Rabisco',icon:I.brush,w:340,h:380,multi:true,bg:'#b46cff,#6f3fd0',mount(b){
+ {id:'rabisco',cat:'Criar',name:'Rabisco',icon:I.brush,w:340,h:380,multi:true,bg:'#b46cff,#6f3fd0',mount(b){
    b.style.padding='0 12px 12px';
    const box=document.createElement('div');box.className='draw';
    const sw=document.createElement('div');sw.className='sw';
@@ -414,7 +458,7 @@ const APPS=[
    const end=()=>{down=false};
    cv.addEventListener('pointerup',end);cv.addEventListener('pointercancel',end);
  }},
- {id:'web',name:'Navegador',icon:I.globe,w:360,h:460,multi:true,bg:'#38bdf8,#2563b8',mount(b){
+ {id:'web',cat:'Internet',name:'Navegador',icon:I.globe,w:360,h:460,multi:true,bg:'#38bdf8,#2563b8',mount(b){
    b.style.padding='0 12px 12px';
    b.innerHTML='<div class="web"><form><input type="text" inputmode="url" autocapitalize="off" autocomplete="off" placeholder="Digite um endereço"><button class="btn" type="submit">Ir</button></form><div class="hint">Alguns sites não aceitam abrir dentro de uma janela.</div><iframe sandbox="allow-scripts allow-same-origin allow-forms allow-popups" referrerpolicy="no-referrer"></iframe></div>';
    const f=$('form',b),inp=$('input',b),fr=$('iframe',b);
@@ -424,7 +468,22 @@ const APPS=[
      fr.src=v;
    });
  }},
- {id:'config',name:'Ajustes',icon:I.gear,w:340,h:430,bg:'#8a94a8,#4a5468',mount(b){
+ {id:'camera',cat:'Sistema',name:'Câmera',icon:I.cam,w:320,h:250,bg:'#ff5a5f,#c2263b',mount(b){
+   b.innerHTML='<div class="set"><div class="dim" style="text-align:left" id="cm"></div><div class="seg"><button class="btn" data-c="on">Ligar</button><button class="btn" data-c="off">Desligar</button><button class="btn" data-c="flip">Frontal/traseira</button></div></div>';
+   const cm=$('#cm',b);
+   const say=()=>{cm.textContent=camOn()?'Câmera ligada. As janelas flutuam sobre a imagem.':'Câmera desligada.'};
+   say();
+   b.addEventListener('click',async e=>{
+     const c=e.target.closest('[data-c]');if(!c)return;
+     try{
+       if(c.dataset.c==='on')await startCam();
+       else if(c.dataset.c==='off')stopCam();
+       else{facing=facing==='environment'?'user':'environment';if(camOn())await startCam()}
+       say();
+     }catch(err){cm.textContent='Não consegui abrir a câmera. Verifique a permissão do navegador.'}
+   });
+ }},
+ {id:'config',cat:'Sistema',name:'Ajustes',icon:I.gear,w:340,h:430,bg:'#8a94a8,#4a5468',mount(b){
    b.innerHTML=`<div class="set">
      <label>Câmera<div class="seg"><button class="btn" data-c="on">Ligar</button><button class="btn" data-c="off">Desligar</button><button class="btn" data-c="flip">Trocar frontal/traseira</button></div></label>
      <label>Transparência das janelas<input type="range" min="25" max="95" value="72" id="ga"></label>
