@@ -21,6 +21,9 @@ Ligue o botão da mão na barra de baixo. O app reconhece as duas mãos com a c�
 ## Apps
 Relógio, Notas, Calculadora, Cronômetro, Vídeos e Fotos (arquivos do celular), YouTube (por link), Câmera, Rabisco, Navegador e Ajustes, mais atalhos para apps do celular (WhatsApp, Instagram, Free Fire, Spotify e outros).
 
+## Jogos
+Na Biblioteca, categoria **Jogos**: Cobrinha, Pássaro, Jogo da Velha, Memória, Tijolos, 2048 e Corredor. Rodam dentro do app, sem instalar nada, e têm botões grandes que também funcionam com a pinça.
+
 ## Fluidez (FPS)
 A tela e as mãos são desenhadas na taxa máxima da tela do celular (até 120 fps). O sensor de movimento pede 120 Hz ao Chrome. A detecção das mãos roda a cada quadro da câmera (a câmera pede 60 fps) e o app prevê o movimento entre quadros. Ligue **Mostrar FPS** em Ajustes para ver os números reais.
 
