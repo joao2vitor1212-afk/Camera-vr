@@ -46,12 +46,17 @@ No Chrome, toque nos três pontinhos e em **Adicionar à tela inicial**.
    - num botão ou ícone, para tocar.
 5. Abra os dedos para soltar.
 
+Os movimentos são suavizados, e a detecção ignora formas que não parecem mãos.
+
 Dica: deixe a mão inteira visível, com boa luz. Em celulares mais simples a leitura pode ficar mais lenta.
 
 ## Apps do celular
 A categoria **Celular** tem atalhos para apps comuns (WhatsApp, YouTube, Instagram, TikTok, Free Fire e outros). Eles abrem o app de verdade, fora desta página, e precisam de um toque com o dedo (a pinça não consegue abrir apps do celular).
 
 Uma página da internet não consegue listar todos os apps instalados. Para incluir outro app, abra **Adicionar app**, digite o nome e o pacote (o texto depois de `id=` no endereço do app na Play Store).
+
+## Distância das janelas
+Em **Ajustes**, o controle **Distância das janelas** deixa as janelas mais longe e menores, como os painéis do Quest. As janelas das laterais ficam levemente inclinadas, em arco.
 
 ## Controles
 - Arrastar a janela: segure a barra do topo.
