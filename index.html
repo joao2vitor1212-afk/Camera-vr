@@ -92,6 +92,16 @@ body.cam-on #cam{opacity:1}
 .card .btn.go{background:var(--accent);color:#06101f}
 #msg{color:#ffb4a8;min-height:1.35em}
 
+/* mãos e avisos */
+#hands{position:fixed;inset:0;pointer-events:none;z-index:9500}
+.hc{position:absolute;left:0;top:0;width:36px;height:36px;margin:-18px 0 0 -18px;border-radius:50%;border:3px solid #fff;box-shadow:0 0 0 2px rgba(0,0,0,.35),0 4px 14px rgba(0,0,0,.4);pointer-events:none;opacity:0;transform:translate(var(--x,0),var(--y,0)) scale(1);transition:opacity .15s,background .1s}
+.hc.show{opacity:.95}
+.hc.pin{background:rgba(110,168,255,.7);transform:translate(var(--x,0),var(--y,0)) scale(.72)}
+#toast{position:fixed;left:50%;bottom:calc(88px + env(safe-area-inset-bottom,0px));transform:translateX(-50%) translateY(10px);max-width:calc(100% - 32px);padding:10px 16px;border-radius:16px;background:var(--glass);-webkit-backdrop-filter:blur(20px);backdrop-filter:blur(20px);border:1px solid var(--line);font:600 13px var(--font);text-align:center;opacity:0;pointer-events:none;transition:opacity .2s,transform .2s;z-index:9600}
+#toast.show{opacity:1;transform:translateX(-50%)}
+.tile.ltr{font:700 30px var(--font);color:#fff}
+.side{overflow-y:auto}
+.set input[type=text]{border:1px solid var(--line);background:rgba(255,255,255,.08);color:var(--ink);border-radius:14px;padding:10px 12px;font:15px var(--font);outline:0;user-select:text;-webkit-user-select:text}
 /* app internals */
 .big{font:300 56px/1 var(--font);font-variant-numeric:tabular-nums;text-align:center;margin:16px 0 6px;letter-spacing:-.02em}
 .dim{color:var(--ink-dim);text-align:center}
@@ -125,6 +135,8 @@ textarea.note{width:100%;height:100%;min-height:120px;resize:none;border:0;outli
   <div id="world"></div>
 </div>
 <nav id="dock" aria-label="Barra de apps"></nav>
+<div id="hands" aria-hidden="true"></div>
+<div id="toast" role="status"></div>
 
 <div id="start">
   <div class="card">
@@ -151,6 +163,9 @@ const I={
  globe:'<circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c2.5 2.5 3.5 5.5 3.5 8.5s-1 6-3.5 8.5c-2.5-2.5-3.5-5.5-3.5-8.5s1-6 3.5-8.5z"/>',
  gear:'<circle cx="12" cy="12" r="3"/><path d="M12 3v2.5M12 18.5V21M3 12h2.5M18.5 12H21M5.6 5.6l1.8 1.8M16.6 16.6l1.8 1.8M18.4 5.6l-1.8 1.8M7.4 16.6l-1.8 1.8"/>',
  cam:'<path d="M4 8h3l1.5-2h7L17 8h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>',
+ hand:'<path d="M8 12V6.5a1.5 1.5 0 0 1 3 0V11M11 10.5V4.5a1.5 1.5 0 0 1 3 0V11M14 11V6a1.5 1.5 0 0 1 3 0v8c0 4-2.5 6-6 6-2.5 0-4-1-5.5-3L3.5 13A1.5 1.5 0 0 1 6 11.5L8 14"/>',
+ phone:'<rect x="7" y="3" width="10" height="18" rx="2.5"/><path d="M11 18h2"/>',
+ plus:'<path d="M12 5v14M5 12h14"/>',
  center:'<circle cx="12" cy="12" r="3"/><path d="M12 3v4M12 17v4M3 12h4M17 12h4"/>',
  full:'<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>',
  x:'<path d="M6 6l12 12M18 6 6 18"/>',
@@ -166,6 +181,7 @@ async function startCam(){
   stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:facing},width:{ideal:1280}},audio:false});
   video.srcObject=stream;
   await video.play().catch(()=>{});
+  video.style.transform=facing==='user'?'scaleX(-1)':'';
   document.body.classList.add('cam-on');
 }
 function stopCam(){
@@ -237,6 +253,7 @@ function closeWin(w){
 function openApp(id){
   const app=APPS.find(a=>a.id===id);
   if(!app)return;
+  if(app.ext){launchExt(app.ext);return}
   if(!app.multi){
     const ex=wins.find(w=>w.app===app);
     if(ex){showWin(ex);return ex}
@@ -309,6 +326,7 @@ function renderDock(){
     dock.appendChild(b);
   });
   const s=document.createElement('i');s.className='sep';dock.appendChild(s);
+  dock.appendChild(dBtn(I.hand,'Pinça com as mãos',toggleHands,hands.on?'run vis':''));
   dock.appendChild(dBtn(I.center,'Recentralizar janelas',recenter));
   dock.appendChild(dBtn(I.full,'Tela cheia',toggleFull));
   tick();
@@ -338,7 +356,7 @@ if(navigator.getBattery){
 const alive=el=>el.isConnected;
 const APPS=[
  {id:'launcher',name:'Apps',icon:I.grid,w:540,h:440,cls:'launcher',hidden:true,mount(b){
-   const cats=[['Tudo',I.grid],['Úteis',I.calc],['Criar',I.brush],['Internet',I.globe],['Sistema',I.gear]];
+   const cats=[['Tudo',I.grid],['Úteis',I.calc],['Criar',I.brush],['Internet',I.globe],['Sistema',I.gear],['Celular',I.phone]];
    b.innerHTML='<div class="lt"><nav class="side"></nav><div class="main"><div class="top"><input type="search" placeholder="Pesquisar apps" aria-label="Pesquisar apps" autocomplete="off"><span class="chip">Todos</span></div><div class="apps"></div></div></div>';
    const side=$('.side',b),grid=$('.apps',b),q=$('input',b),chip=$('.chip',b);
    let cat='Tudo';
@@ -349,7 +367,9 @@ const APPS=[
      if(!list.length){const e=document.createElement('div');e.className='empty';e.textContent='Nenhum app encontrado.';grid.appendChild(e);return}
      list.forEach(a=>{
        const t=document.createElement('button');t.className='app';
-       t.innerHTML=`<span class="tile" style="background:linear-gradient(150deg,${a.bg.split(',')[0]},${a.bg.split(',')[1]})">${ico(a.icon)}</span><span class="n"></span>`;
+       t.innerHTML='<span class="tile"></span><span class="n"></span>';
+       const tl=t.firstChild;tl.style.background=`linear-gradient(150deg,${a.bg.split(',')[0]},${a.bg.split(',')[1]})`;
+       if(a.letter){tl.textContent=a.letter;tl.classList.add('ltr')}else tl.innerHTML=ico(a.icon);
        t.lastChild.textContent=a.name;
        t.addEventListener('click',()=>openApp(a.id));
        grid.appendChild(t);
@@ -366,6 +386,7 @@ const APPS=[
      side.appendChild(bt);
    });
    q.addEventListener('input',draw);
+   addEventListener('quest-apps',()=>{if(b.isConnected)draw()});
    draw();
  }},
  {id:'relogio',cat:'Úteis',name:'Relógio',icon:I.clock,w:300,h:230,bg:'#3d7bff,#2447b8',mount(b,w){
@@ -507,8 +528,147 @@ const APPS=[
    });
    $('#rc',b).addEventListener('click',recenter);
    gy.textContent=gyroOn?'Ativado':'Desativado';gy.classList.toggle('on',gyroOn);
+ }},
+ {id:'novoapp',cat:'Celular',name:'Adicionar app',icon:I.plus,w:320,h:330,bg:'#5b6b86,#38455c',mount(b,w){
+   b.innerHTML='<div class="set"><label>Nome do app<input id="an" type="text" autocomplete="off" placeholder="Ex.: Free Fire"></label><label>Pacote do app<input id="ap" type="text" autocapitalize="off" autocomplete="off" placeholder="Ex.: com.dts.freefireth"></label><button class="btn on" id="as">Salvar</button><div class="dim" id="am" style="text-align:left;font-size:12px">O pacote aparece no endereço do app na Play Store, depois de id=.</div></div>';
+   $('#as',b).addEventListener('click',()=>{
+     const name=$('#an',b).value.trim(),pkg=$('#ap',b).value.trim();
+     if(!name||!/^[a-zA-Z0-9_.]+$/.test(pkg)){$('#am',b).textContent='Preencha o nome e um pacote válido, como com.whatsapp.';return}
+     const e={name,pkg,c:'#5b6b86,#38455c'};
+     addExt(e);
+     try{const l=JSON.parse(localStorage.getItem('quest-extra')||'[]');l.push(e);localStorage.setItem('quest-extra',JSON.stringify(l))}catch(_){}
+     dispatchEvent(new Event('quest-apps'));closeWin(w);toast(name+' adicionado.');
+   });
  }}
 ];
+
+/* ---------- apps do celular (atalhos) ---------- */
+function launchExt(e){
+  if(synthetic){toast('Para abrir apps do celular, toque na tela com o dedo.');return}
+  const fb='https://play.google.com/store/apps/details?id='+encodeURIComponent(e.pkg);
+  const url=e.url||('intent:#Intent;action=android.intent.action.MAIN;category=android.intent.category.LAUNCHER;package='+e.pkg+';S.browser_fallback_url='+encodeURIComponent(fb)+';end');
+  toast('Abrindo '+e.name+'…');
+  location.href=url;
+}
+function addExt(e){
+  const c=(e.c||'#5b6b86,#38455c');
+  const i=APPS.findIndex(a=>a.id==='novoapp');
+  APPS.splice(i<0?APPS.length:i,0,{id:'x-'+e.pkg,cat:'Celular',name:e.name,letter:(e.name.trim()[0]||'?').toUpperCase(),bg:c,ext:e,mount(){}});
+}
+[
+ {name:'WhatsApp',pkg:'com.whatsapp',url:'whatsapp://send',c:'#25d366,#128c4a'},
+ {name:'YouTube',pkg:'com.google.android.youtube',url:'vnd.youtube://',c:'#ff4b3e,#b3150d'},
+ {name:'Instagram',pkg:'com.instagram.android',url:'instagram://app',c:'#f56040,#a8267d'},
+ {name:'TikTok',pkg:'com.zhiliaoapp.musically',c:'#2a2f3a,#0b0d12'},
+ {name:'Free Fire',pkg:'com.dts.freefireth',c:'#ff9f1c,#c2410c'},
+ {name:'Free Fire MAX',pkg:'com.dts.freefiremax',c:'#3a86ff,#1d3fbf'},
+ {name:'Facebook',pkg:'com.facebook.katana',url:'fb://feed',c:'#3b82f6,#1d4ed8'},
+ {name:'Telegram',pkg:'org.telegram.messenger',url:'tg://',c:'#38bdf8,#2077c4'},
+ {name:'Discord',pkg:'com.discord',url:'discord://',c:'#7c83ff,#4752c4'},
+ {name:'Spotify',pkg:'com.spotify.music',url:'spotify://',c:'#22c55e,#14803c'},
+ {name:'Netflix',pkg:'com.netflix.mediaclient',url:'nflx://',c:'#ef4444,#991b1b'},
+ {name:'Kwai',pkg:'com.kwai.video',c:'#fb923c,#c2410c'},
+ {name:'Play Store',pkg:'com.android.vending',url:'market://search?q=apps',c:'#2dd4bf,#0f766e'},
+ {name:'Maps',pkg:'com.google.android.apps.maps',url:'geo:0,0?q=',c:'#34d399,#1d4ed8'},
+ {name:'Gmail',pkg:'com.google.android.gm',url:'mailto:',c:'#f87171,#b91c1c'},
+ {name:'Telefone',pkg:'com.samsung.android.dialer',url:'tel:',c:'#4ade80,#15803d'},
+ {name:'Mensagens',pkg:'com.samsung.android.messaging',url:'sms:',c:'#60a5fa,#1d4ed8'},
+ {name:'Galeria',pkg:'com.sec.android.gallery3d',c:'#f472b6,#be185d'},
+ {name:'Chrome',pkg:'com.android.chrome',c:'#fbbf24,#16a34a'}
+].forEach(addExt);
+try{JSON.parse(localStorage.getItem('quest-extra')||'[]').forEach(addExt)}catch(_){}
+
+/* ---------- mãos (pinça) ---------- */
+var toastT=0;
+function toast(t,ms){
+  const el=$('#toast');if(!el)return;
+  el.textContent=t;el.classList.add('show');clearTimeout(toastT);
+  if(ms!==0)toastT=setTimeout(()=>el.classList.remove('show'),ms||2800);
+}
+let synthetic=false;
+const hands={on:false,lmk:null,vt:-1,cur:[0,1].map(()=>({x:0,y:0,pin:false,seen:0,show:false,grab:null,el:null}))};
+hands.cur.forEach(c=>{const d=document.createElement('div');d.className='hc';$('#hands').appendChild(d);c.el=d});
+function toScreen(nx,ny){
+  const vw=video.videoWidth||1,vh=video.videoHeight||1,W=innerWidth,H=innerHeight;
+  const s=Math.max(W/vw,H/vh),w=vw*s,h=vh*s;
+  let x=(W-w)/2+nx*w;const y=(H-h)/2+ny*h;
+  if(facing==='user')x=W-x;
+  return{x,y};
+}
+function handInfo(lm){
+  const vw=video.videoWidth||1,vh=video.videoHeight||1;
+  const d=(a,b)=>Math.hypot((a.x-b.x)*vw,(a.y-b.y)*vh);
+  const size=d(lm[0],lm[9])||1;
+  return{ratio:d(lm[4],lm[8])/size,p:toScreen((lm[4].x+lm[8].x)/2,(lm[4].y+lm[8].y)/2)};
+}
+function startPinch(c){
+  c.pin=true;c.el.classList.add('pin');
+  const t=document.elementFromPoint(c.x,c.y);if(!t)return;
+  const w=t.closest('.win');
+  if(w){const o=wins.find(k=>k.el===w);if(o&&!w.classList.contains('focus'))focusWin(o)}
+  if(w&&t.closest('.grip')){c.grab={k:'size',el:w,x:c.x,y:c.y,w:w.offsetWidth,h:w.offsetHeight};return}
+  const btn=t.closest('button');
+  if(btn){synthetic=true;try{btn.click()}finally{synthetic=false}return}
+  if(w)c.grab={k:'move',el:w,x:c.x,y:c.y,l:w.offsetLeft,t:w.offsetTop};
+}
+function moveGrab(c){
+  const g=c.grab;if(!g||!g.el.isConnected){c.grab=null;return}
+  const dx=c.x-g.x,dy=c.y-g.y;
+  if(g.k==='move'){g.el.style.left=g.l+dx+'px';g.el.style.top=g.t+dy+'px'}
+  else{g.el.style.width=Math.max(220,g.w+dx)+'px';g.el.style.height=Math.max(170,g.h+dy)+'px'}
+}
+function endPinch(c){c.pin=false;c.grab=null;c.el.classList.remove('pin')}
+function releaseHand(c){if(c.pin)endPinch(c);c.show=false;c.el.classList.remove('show')}
+function updateHand(c,h,now){
+  c.seen=now;
+  if(!c.show){c.x=h.p.x;c.y=h.p.y;c.show=true;c.el.classList.add('show')}
+  else{c.x+=(h.p.x-c.x)*.55;c.y+=(h.p.y-c.y)*.55}
+  if(!c.pin&&h.ratio<.38)startPinch(c);
+  else if(c.pin&&h.ratio>.6)endPinch(c);
+  if(c.grab)moveGrab(c);
+  c.el.style.setProperty('--x',c.x+'px');c.el.style.setProperty('--y',c.y+'px');
+}
+function handLoop(){
+  if(!hands.on)return;
+  setTimeout(handLoop,55);
+  if(!hands.lmk||!camOn()||video.readyState<2||video.currentTime===hands.vt)return;
+  hands.vt=video.currentTime;
+  let res;try{res=hands.lmk.detectForVideo(video,performance.now())}catch(e){return}
+  const now=performance.now(),used=new Set();
+  (res.landmarks||[]).slice(0,2).forEach(lm=>{
+    const h=handInfo(lm);let best=-1,bd=Infinity;
+    hands.cur.forEach((c,i)=>{
+      if(used.has(i))return;
+      const d=(now-c.seen<500)?Math.hypot(c.x-h.p.x,c.y-h.p.y):1e8;
+      if(d<bd){bd=d;best=i}
+    });
+    if(best>=0){used.add(best);updateHand(hands.cur[best],h,now)}
+  });
+  hands.cur.forEach((c,i)=>{if(!used.has(i)&&c.show&&now-c.seen>350)releaseHand(c)});
+}
+async function ensureHands(){
+  if(hands.lmk)return true;
+  toast('Carregando o reconhecimento de mãos…',0);
+  try{
+    const base='https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14';
+    const mod=await import(base+'/vision_bundle.mjs');
+    const fs=await mod.FilesetResolver.forVisionTasks(base+'/wasm');
+    const model='https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task';
+    const mk=d=>mod.HandLandmarker.createFromOptions(fs,{baseOptions:{modelAssetPath:model,delegate:d},runningMode:'VIDEO',numHands:2});
+    try{hands.lmk=await mk('GPU')}catch(e){hands.lmk=await mk('CPU')}
+    toast('Mãos prontas. Junte o polegar e o indicador para pegar.');
+    return true;
+  }catch(e){
+    toast('Não consegui carregar o reconhecimento de mãos. Verifique a internet.',4000);
+    return false;
+  }
+}
+async function toggleHands(){
+  if(hands.on){hands.on=false;hands.cur.forEach(releaseHand);toast('Pinça desligada.');renderDock();return}
+  if(!camOn()){try{await startCam()}catch(e){toast('Ligue a câmera para usar as mãos.');return}}
+  if(!(await ensureHands()))return;
+  hands.on=true;handLoop();renderDock();
+}
 
 /* ---------- início ---------- */
 const startEl=$('#start'),msg=$('#msg');

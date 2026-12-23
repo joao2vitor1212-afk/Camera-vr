@@ -36,6 +36,23 @@ Use o Chrome. Se a página do GitHub aparecer em formato de app, toque nos três
 ### 5. Deixar como app na tela inicial
 No Chrome, toque nos três pontinhos e em **Adicionar à tela inicial**.
 
+## Pinça com as mãos
+1. Entre com a câmera ligada.
+2. Toque no botão da mão, na barra de baixo. Na primeira vez ele baixa o reconhecimento de mãos (precisa de internet, leva alguns segundos).
+3. Mostre a mão para a câmera. Aparece um círculo entre o polegar e o indicador.
+4. Junte o polegar e o indicador (pinça) para pegar:
+   - na barra ou no fundo de uma janela, para arrastar;
+   - no canto inferior direito, para redimensionar;
+   - num botão ou ícone, para tocar.
+5. Abra os dedos para soltar.
+
+Dica: deixe a mão inteira visível, com boa luz. Em celulares mais simples a leitura pode ficar mais lenta.
+
+## Apps do celular
+A categoria **Celular** tem atalhos para apps comuns (WhatsApp, YouTube, Instagram, TikTok, Free Fire e outros). Eles abrem o app de verdade, fora desta página, e precisam de um toque com o dedo (a pinça não consegue abrir apps do celular).
+
+Uma página da internet não consegue listar todos os apps instalados. Para incluir outro app, abra **Adicionar app**, digite o nome e o pacote (o texto depois de `id=` no endereço do app na Play Store).
+
 ## Controles
 - Arrastar a janela: segure a barra do topo.
 - Redimensionar: arraste o canto inferior direito.
