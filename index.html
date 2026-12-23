@@ -148,6 +148,7 @@ textarea.note{width:100%;height:100%;min-height:120px;resize:none;border:0;outli
   <button class="wb" id="wbR" aria-label="Meta">∞</button>
 </div>
 <nav id="dock" aria-label="Barra de apps"></nav>
+<div id="fps" style="position:fixed;left:max(8px,env(safe-area-inset-left,0px));top:calc(6px + env(safe-area-inset-top,0px));z-index:9800;font:600 11px/1.3 ui-monospace,monospace;color:#9dffb0;background:rgba(0,0,0,.55);padding:3px 7px;border-radius:8px;pointer-events:none;display:none"></div>
 <div id="toast" role="status"></div>
 
 <div id="start">
@@ -229,7 +230,7 @@ function envUpdate(){
 async function startCam(){
   stopCam(true);
   if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia)throw new Error('sem câmera');
-  stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:facing},width:{ideal:1280}},audio:false});
+  stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:facing},width:{ideal:1280},frameRate:{ideal:60,max:120}},audio:false});
   video.srcObject=stream;
   await video.play().catch(()=>{});
   video.style.transform=facing==='user'?'scaleX(-1)':'';
@@ -260,6 +261,8 @@ const QH=Math.sqrt(.5);
 const world=$('#world'),scene=$('#scene');
 const wins=[];
 let F=700,Sg=1,S=1,Rcyl=1000;
+const FPS={f:0,d:0,s:0,on:store.get('fps',false)};
+let qSens=null,sapi=null,tPrev=performance.now();
 let sensorOn=store.get('sensor',true),ori=null,Qs=[0,0,0,1],seeded=false;
 let phi0=0,lookYaw=0,lookPitch=0,needRecenter=false,recenterAt=0;
 let Rm=[1,0,0,0,1,0,0,0,1],Vc=[1,0,0,0,1,0,0,0,1];
@@ -275,7 +278,7 @@ function relayout(){
 addEventListener('resize',()=>{if(store.get('dist',null)===null)Sg=defaultS();relayout()});
 addEventListener('deviceorientation',e=>{
   if(e.alpha==null||e.beta==null||e.gamma==null)return;
-  ori={a:e.alpha,b:e.beta,g:e.gamma};
+  ori={a:e.alpha,b:e.beta,g:e.gamma};FPS.s++;
 },true);
 function heading(R){return Math.atan2(-R[2],R[8])}
 function recenter(){
@@ -284,18 +287,33 @@ function recenter(){
 }
 function requestRecenter(){needRecenter=true;recenterAt=performance.now()}
 function updateOrientation(){
-  if(sensorOn&&ori){
+  const nowT=performance.now(),dtv=Math.min(.05,Math.max(.001,(nowT-tPrev)/1000));tPrev=nowT;
+  if(sensorOn&&(ori||qSens)){
     const o=(screen.orientation&&typeof screen.orientation.angle==='number')?screen.orientation.angle:(window.orientation||0);
-    let q=qeul(ori.b*D2R,ori.a*D2R,-ori.g*D2R);
-    q=qm(q,[-QH,0,0,QH]);
+    let q=qSens?qm([-QH,0,0,QH],qSens):qm(qeul(ori.b*D2R,ori.a*D2R,-ori.g*D2R),[-QH,0,0,QH]);
     q=qm(q,qaxis(0,0,1,-o*D2R));
     if(!seeded){Qs=q;seeded=true}
     else{
       if(Qs[0]*q[0]+Qs[1]*q[1]+Qs[2]*q[2]+Qs[3]*q[3]<0)q=q.map(v=>-v);
-      Qs=nlerp(Qs,q,.6);
+      Qs=nlerp(Qs,q,1-Math.exp(-dtv/.012));
     }
   }else if(!sensorOn){Qs=nlerp(Qs,[0,0,0,1],.3)}
-  if(needRecenter&&((sensorOn&&ori&&seeded)||!sensorOn||performance.now()-recenterAt>1500)){recenter();needRecenter=false}
+  if(needRecenter&&((sensorOn&&(ori||qSens)&&seeded)||!sensorOn||performance.now()-recenterAt>1500)){recenter();needRecenter=false}
+}
+function startSensorAPI(){
+  try{
+    if(!window.AbsoluteOrientationSensor||sapi)return;
+    const names=['accelerometer','gyroscope','magnetometer'];
+    Promise.all(names.map(n=>navigator.permissions?navigator.permissions.query({name:n}).catch(()=>null):null)).then(rs=>{
+      if(rs.some(r=>r&&r.state==='denied'))return;
+      try{
+        const sn=new AbsoluteOrientationSensor({frequency:120,referenceFrame:'device'});
+        sn.addEventListener('reading',()=>{qSens=sn.quaternion;FPS.s++;if(!ori)ori={api:true,a:0,b:90,g:0}});
+        sn.addEventListener('error',()=>{qSens=null;sapi=null;if(ori&&ori.api)ori=null});
+        sn.start();sapi=sn;
+      }catch(e){}
+    });
+  }catch(e){}
 }
 function eyeRay(x,y){
   const dx=x-innerWidth/2,dy=y-innerHeight/2,dz=-F;
@@ -369,7 +387,7 @@ function drawEnv(R){
 }
 function viewLoop(){
   requestAnimationFrame(viewLoop);
-  updateOrientation();
+  updateOrientation();FPS.f++;
   if(Math.abs(S-Sg)>.0005){S+=(Sg-S)*.2;Rcyl=F/S;wins.forEach(applyWin)}
   const Qc=qm(qm(qaxis(0,1,0,phi0+lookYaw*D2R),Qs),qaxis(1,0,0,lookPitch*D2R));
   const R=qmat(Qc);Rm=R;
@@ -471,6 +489,14 @@ document.addEventListener('click',e=>{
   if(/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)||t.isContentEditable)t.focus();
 },true);
 
+const fpsEl=document.getElementById('fps');
+function fpsShow(){fpsEl.style.display=FPS.on?'block':'none'}
+setInterval(()=>{
+  if(!FPS.on){FPS.f=FPS.d=FPS.s=0;return}
+  fpsEl.textContent='Tela '+Math.round(FPS.f*2)+' fps · Mãos '+Math.round(FPS.d*2)+' fps · Sensor '+Math.round(FPS.s*2)+' Hz';
+  FPS.f=FPS.d=FPS.s=0;
+},500);
+fpsShow();
 /* ---------- movimento pela câmera (para celulares sem giroscópio) ---------- */
 function estimateShift(prev,cur,w,h,R,X0,X1,Y0,Y1){
   X0=X0==null?0:X0;X1=X1==null?w:X1;Y0=Y0==null?0:Y0;Y1=Y1==null?h:Y1;
@@ -884,6 +910,7 @@ const APPS=[
      <label>Transparência das janelas<input type="range" min="25" max="95" id="ga"></label>
      <label>Estilo das mãos<div class="seg" id="s-hand"></div></label>
      <label>Girar a visão com o celular<div class="seg" id="s-sens"></div></label>
+     <label>Mostrar FPS<div class="seg" id="s-fps"></div></label>
      <label>Sons<div class="seg" id="s-snd"></div></label>
      <label>Visão<div class="seg"><button class="btn" id="rc">Recentralizar</button><button class="btn" id="vr">Modo VR</button></div></label>
      <div class="dim" style="text-align:left;font-size:12px" id="gm">Arraste o fundo com o dedo para olhar ao redor se o giroscópio não funcionar.</div>
@@ -901,6 +928,7 @@ const APPS=[
    const ga=$('#ga',b);ga.value=Math.round(store.get('ga',.78)*100);
    ga.addEventListener('input',e=>{const v=e.target.value/100;document.documentElement.style.setProperty('--ga',v);store.set('ga',v)});
    mkSeg($('#s-hand',b),[['outline','Contorno'],['virtual','Virtuais']],handStyle,v=>{handStyle=v;store.set('hstyle',v)});
+   mkSeg($('#s-fps',b),[['on','Ligado'],['off','Desligado']],FPS.on?'on':'off',v=>{FPS.on=v==='on';store.set('fps',FPS.on);fpsShow()});
    mkSeg($('#s-sens',b),[['on','Ligado'],['off','Desligado']],sensorOn?'on':'off',v=>{sensorOn=v==='on';store.set('sensor',sensorOn);if(sensorOn)requestRecenter()});
    mkSeg($('#s-snd',b),[['on','Ligados'],['off','Desligados']],soundOn?'on':'off',v=>{soundOn=v==='on';store.set('sound',soundOn)});
    $('#rc',b).addEventListener('click',recenter);
@@ -1059,7 +1087,7 @@ function setHover(c,b){
 }
 function endPinch(c){c.pin=false;c.grab=null;c.el.classList.remove('pin')}
 function releaseHand(c){if(c.pin)endPinch(c);setHover(c,null);c.show=false;c.el.classList.remove('show')}
-function resetSlot(c){releaseHand(c);c.tgt=null;c.disp=null;c.fil=null;c.age=0}
+function resetSlot(c){releaseHand(c);c.vel=null;c.tgt=null;c.disp=null;c.fil=null;c.age=0}
 function onDetect(list,now){
   const used=new Set();
   list.slice(0,2).forEach(lm=>{
@@ -1077,7 +1105,9 @@ function onDetect(list,now){
     used.add(best);
     const c=hands.cur[best];
     if(!c.fil)c.fil=Array.from({length:42},()=>new OE(1.6,.02,1));
+    const pt=c.tgt,ps=c.seen;
     c.tgt=P.map((q,i)=>({x:c.fil[i*2].f(q.x,now),y:c.fil[i*2+1].f(q.y,now)}));
+    if(pt&&now>ps){const dm=Math.min(120,now-ps);c.vel=c.tgt.map((q,i)=>{const o=(c.vel&&c.vel[i])||{x:0,y:0};return{x:o.x+((q.x-pt[i].x)/dm-o.x)*.5,y:o.y+((q.y-pt[i].y)/dm-o.y)*.5}})}
     if(!c.disp)c.disp=c.tgt.map(q=>({x:q.x,y:q.y}));
     c.ratio+=(handRatio(lm)-c.ratio)*.55;
     c.seen=now;c.age++;
@@ -1086,10 +1116,14 @@ function onDetect(list,now){
 }
 function detectLoop(){
   if(!hands.on)return;
-  setTimeout(detectLoop,28);
+  let fired=false,tm=0;
+  const go=()=>{if(fired)return;fired=true;clearTimeout(tm);detectLoop()};
+  if(video.requestVideoFrameCallback&&camOn()&&video.readyState>=2)video.requestVideoFrameCallback(go);
+  tm=setTimeout(go,video.requestVideoFrameCallback?90:16);
   if(!hands.lmk||!camOn()||video.readyState<2||video.currentTime===hands.vt)return;
   hands.vt=video.currentTime;
   let res;try{res=hands.lmk.detectForVideo(video,performance.now())}catch(e){return}
+  FPS.d++;
   onDetect(res.landmarks||[],performance.now());
 }
 const wbL=$('#wbL'),wbR=$('#wbR');
@@ -1107,12 +1141,13 @@ function renderHands(){
   requestAnimationFrame(renderHands);
   const now=performance.now();
   const dt=Math.min(.05,Math.max(.001,(now-(hands.rt||now))/1000));hands.rt=now;
-  const k=1-Math.exp(-dt/.04);
+  const k=1-Math.exp(-dt/.022);
   clearFx();fxc.setTransform(fxd,0,0,fxd,0,0);
   const vis=[];
   hands.cur.forEach(c=>{
     if(!c.tgt||c.age<2||now-c.seen>300){if(c.show)releaseHand(c);return}
-    c.disp.forEach((q,i)=>{q.x+=(c.tgt[i].x-q.x)*k;q.y+=(c.tgt[i].y-q.y)*k});
+    const ex=Math.min(50,now-c.seen);
+    c.disp.forEach((q,i)=>{const v=c.vel&&c.vel[i];q.x+=(c.tgt[i].x+(v?v.x*ex:0)-q.x)*k;q.y+=(c.tgt[i].y+(v?v.y*ex:0)-q.y)*k});
     drawHand(c.disp,c.ratio<.45);
     c.x=(c.disp[4].x+c.disp[8].x)/2;c.y=(c.disp[4].y+c.disp[8].y)/2;
     if(!c.show){c.show=true;c.el.classList.add('show')}
@@ -1193,7 +1228,7 @@ async function enableSensors(){
 async function begin(withCam,vr){
   msg.textContent='';
   const ok=await enableSensors();
-  if(!ok){sensorOn=false}
+  if(!ok){sensorOn=false}else startSensorAPI();
   if(withCam){
     try{await startCam()}
     catch(e){msg.textContent='Não consegui abrir a câmera. Permita o acesso quando o navegador perguntar. Você também pode entrar sem câmera.';return}

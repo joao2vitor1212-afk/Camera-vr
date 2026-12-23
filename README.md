@@ -21,6 +21,9 @@ Ligue o botão da mão na barra de baixo. O app reconhece as duas mãos com a c�
 ## Apps
 Relógio, Notas, Calculadora, Cronômetro, Vídeos e Fotos (arquivos do celular), YouTube (por link), Câmera, Rabisco, Navegador e Ajustes, mais atalhos para apps do celular (WhatsApp, Instagram, Free Fire, Spotify e outros).
 
+## Fluidez (FPS)
+A tela e as mãos são desenhadas na taxa máxima da tela do celular (até 120 fps). O sensor de movimento pede 120 Hz ao Chrome. A detecção das mãos roda a cada quadro da câmera (a câmera pede 60 fps) e o app prevê o movimento entre quadros. Ligue **Mostrar FPS** em Ajustes para ver os números reais.
+
 ## Limites
 - Um site não consegue listar nem embutir os apps instalados; os atalhos abrem o app em tela cheia.
 - Não há modo estéreo (dois olhos / Cardboard) nem a fileira deslocada da Biblioteca.
