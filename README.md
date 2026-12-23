@@ -8,7 +8,7 @@ Um app web que transforma o celular em um "óculos" de realidade mista: a **câm
    - **Entrar com câmera**: passthrough, a câmera traseira como fundo.
    - **Modo VR**: igual, em tela cheia e deitado.
    - **Sem câmera**: ambiente virtual (céu, montanhas e chão em grade).
-3. Gire o celular (giroscópio) para olhar em volta. Sem sensor, arraste o fundo com o dedo.
+3. Gire o celular (giroscópio) para olhar em volta. Se o celular não tem giroscópio, o app usa a câmera para sentir o movimento (precisa de boa luz e de um ambiente com detalhes). Também dá para arrastar o fundo com o dedo.
 4. Toque nos apps da **Biblioteca** para abrir janelas. Arraste a pílula embaixo da janela para mover e o canto para redimensionar.
 
 ## Mãos (pinça)

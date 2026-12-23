@@ -470,6 +470,54 @@ document.addEventListener('click',e=>{
   const ev=new MouseEvent('click',{bubbles:true,cancelable:true,clientX:e.clientX,clientY:e.clientY});ev.__s=1;t.dispatchEvent(ev);
   if(/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)||t.isContentEditable)t.focus();
 },true);
+
+/* ---------- movimento pela câmera (para celulares sem giroscópio) ---------- */
+function estimateShift(prev,cur,w,h,R,X0,X1,Y0,Y1){
+  X0=X0==null?0:X0;X1=X1==null?w:X1;Y0=Y0==null?0:Y0;Y1=Y1==null?h:Y1;
+  const m=R+2,n=(2*R+1);const sad=new Float64Array(n*n);let cnt=0;
+  for(let sy=-R;sy<=R;sy++)for(let sx=-R;sx<=R;sx++){
+    let s=0;
+    for(let y=Math.max(m,Y0);y<Math.min(h-m,Y1);y+=2){const ro=y*w,rp=(y-sy)*w;for(let x=Math.max(m,X0);x<Math.min(w-m,X1);x+=2)s+=Math.abs(cur[ro+x]-prev[rp+x-sx])}
+    sad[(sy+R)*n+sx+R]=s;
+  }
+  let bi=0,bv=Infinity,sum=0;for(let i=0;i<sad.length;i++){sum+=sad[i];if(sad[i]<bv){bv=sad[i];bi=i}}
+  const bx=bi%n,by=(bi/n)|0,mean=sum/sad.length;
+  const par=(a,b,c)=>{const d=a-2*b+c;return d>1e-9?.5*(a-c)/d:0};
+  let fx=0,fy=0;
+  if(bx>0&&bx<n-1)fx=par(sad[bi-1],bv,sad[bi+1]);
+  if(by>0&&by<n-1)fy=par(sad[bi-n],bv,sad[bi+n]);
+  return{dx:bx-R+fx,dy:by-R+fy,conf:mean>0?1-bv/mean:0};
+}
+
+const vt={on:false,prev:null,cv:null,cx:null,w:96,h:72};
+function visionStep(){
+  if(!vt.on||!camOn()||video.readyState<2||!video.videoWidth)return;
+  if(!vt.cv){vt.cv=document.createElement('canvas');vt.cv.width=vt.w;vt.cv.height=vt.h;vt.cx=vt.cv.getContext('2d',{willReadFrequently:true})}
+  vt.cx.drawImage(video,0,0,vt.w,vt.h);
+  const d=vt.cx.getImageData(0,0,vt.w,vt.h).data,g=new Float32Array(vt.w*vt.h);
+  for(let i=0,j=0;i<d.length;i+=4,j++)g[j]=d[i]*.3+d[i+1]*.59+d[i+2]*.11;
+  const pv=vt.prev;vt.prev=g;
+  if(!pv||hidden&&false)return;
+  const R=6,W=vt.w,H=vt.h,qs=[[0,W/2,0,H/2],[W/2,W,0,H/2],[0,W/2,H/2,H],[W/2,W,H/2,H]]
+    .map(q=>estimateShift(pv,g,W,H,R,q[0],q[1],q[2],q[3])).filter(r=>r.conf>.12&&Math.abs(r.dx)<R-.6&&Math.abs(r.dy)<R-.6);
+  if(qs.length<3)return;
+  const med=a=>a.slice().sort((x,y)=>x-y)[a.length>>1];
+  const mx=med(qs.map(r=>r.dx)),my=med(qs.map(r=>r.dy));
+  const ag=qs.filter(r=>Math.abs(r.dx-mx)<1&&Math.abs(r.dy-my)<1);
+  if(ag.length<3)return;
+  const ax=ag.reduce((a,r)=>a+r.dx,0)/ag.length,ay=ag.reduce((a,r)=>a+r.dy,0)/ag.length;
+  let dx=Math.abs(ax)<.25?0:ax,dy=Math.abs(ay)<.25?0:ay;
+  if(!dx&&!dy)return;
+  const k=(video.videoWidth/vt.w)*Math.max(innerWidth/video.videoWidth,innerHeight/video.videoHeight);
+  const m=facing==='user'?-1:1;
+  lookYaw+=m*dx*k/F*R2D;
+  lookPitch=Math.max(-80,Math.min(80,lookPitch+dy*k/F*R2D));
+}
+setInterval(visionStep,40);
+function checkVision(){
+  if(ori===null&&camOn()&&!vt.on){vt.on=true;vt.prev=null;toast('Seu celular não tem giroscópio. Usando a câmera para sentir o movimento.',3500)}
+}
+addEventListener('deviceorientation',()=>{if(vt.on&&ori){vt.on=false;vt.prev=null}},true);
 /* girar a visão arrastando o fundo */
 (function(){
   const room=$('#room');let d=null;
@@ -1158,6 +1206,7 @@ async function begin(withCam,vr){
   requestRecenter();
   renderDock();
   openApp('launcher');
+  setTimeout(checkVision,2200);
 }
 $('#enter').addEventListener('click',()=>begin(true,false));
 $('#enterVR').addEventListener('click',()=>begin(true,true));
